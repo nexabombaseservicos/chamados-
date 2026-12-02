@@ -279,3 +279,38 @@ alert('Erro ao gerar ficha: '+e.message);
 };
 })();
 </script></body></html>
+<script>
+(function(){
+const lista=document.createElement('select');
+const titulo=document.createElement('label');
+titulo.textContent='Selecionar cliente Nexa';
+f.prepend(lista);
+f.prepend(titulo);
+let clientes=[],conta=null,versao=0;
+async function carregar(u){
+const atual=++versao;
+clientes=[];
+lista.replaceChildren(new Option('Selecione um condomínio',''));
+lista.disabled=true;
+if(!u)return;
+const {data,error}=await db.from('condominios').select('id,nome,endereco,cidade').eq('ativo',true).order('nome');
+if(atual!==versao)return;
+if(error){lista.options[0].text='Erro ao carregar clientes';return;}
+clientes=data||[];
+clientes.forEach(c=>lista.add(new Option(c.nome,c.id)));
+lista.disabled=false;
+}
+lista.onchange=function(){
+const c=clientes.find(x=>x.id===lista.value);
+if(!c)return;
+f.elements.cliente.value=c.nome;
+f.elements.endereco.value=[c.endereco,c.cidade].filter(Boolean).join(' - ');
+f.elements.cadastrado.value='sim';
+f.elements.cadastrado.dispatchEvent(new Event('change',{bubbles:true}));
+};
+f.addEventListener('reset',()=>{lista.value='';});
+setInterval(()=>{const id=user?user.id:null;if(id!==conta){conta=id;carregar(user);}},500);
+lista.disabled=true;
+lista.add(new Option('Aguardando acesso',''));
+})();
+</script>
