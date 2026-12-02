@@ -94,4 +94,84 @@ try{relatorio(d.id);}
 finally{chamados.pop();}
 });
 })();
+</script><script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
+<script>
+(function(){
+const b=Array.from(f.querySelectorAll('button')).find(x=>x.textContent.trim()==='Enviar pelo WhatsApp');
+if(!b)return;
+let arquivo=null;
+b.textContent='Preparar PDF para WhatsApp';
+f.addEventListener('input',()=>{arquivo=null;b.textContent='Preparar PDF para WhatsApp';});
+f.addEventListener('change',()=>{arquivo=null;b.textContent='Preparar PDF para WhatsApp';});
+f.addEventListener('reset',()=>{arquivo=null;b.textContent='Preparar PDF para WhatsApp';});
+cv.addEventListener('pointerup',()=>{arquivo=null;b.textContent='Preparar PDF para WhatsApp';});
+function baixar(){
+const url=URL.createObjectURL(arquivo);
+const a=document.createElement('a');
+a.href=url;
+a.download=arquivo.name;
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+b.onclick=async function(){
+if(arquivo){
+try{
+if(navigator.canShare&&navigator.canShare({files:[arquivo]})){
+await navigator.share({files:[arquivo]});
+}else{
+baixar();
+alert('PDF salvo. Anexe o arquivo no WhatsApp.');
+}
+}catch(e){
+if(e.name!=='AbortError')baixar();
+}
+arquivo=null;
+b.textContent='Preparar PDF para WhatsApp';
+return;
+}
+if(!user)return;
+b.disabled=true;
+b.textContent='Gerando ficha PDF...';
+let copia=null;
+try{
+const d=Object.fromEntries(new FormData(f));
+d.id='pdf-parcial';
+d.aceiteTaxa=aceite.checked;
+d.fotos=fotosAtuais;
+d.assinatura=signed?cv.toDataURL('image/png'):null;
+d.salvo=new Date().toISOString();
+const imprimir=window.print;
+chamados.push(d);
+try{
+window.print=function(){};
+relatorio(d.id);
+}finally{
+window.print=imprimir;
+chamados.pop();
+}
+copia=el('printArea').cloneNode(true);
+copia.removeAttribute('id');
+copia.style.cssText='display:block!important;width:700px;background:white;color:#15283e;padding:20px;';
+copia.querySelectorAll('img').forEach(i=>{i.style.maxWidth='100%';i.style.maxHeight='650px';});
+copia.querySelectorAll('.reportphoto,p').forEach(i=>i.style.breakInside='avoid');
+document.body.appendChild(copia);
+await Promise.all(Array.from(copia.querySelectorAll('img')).map(i=>i.decode().catch(()=>{})));
+const blob=await html2pdf().set({
+margin:10,
+image:{type:'jpeg',quality:0.95},
+html2canvas:{scale:2},
+jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
+pagebreak:{mode:['css','legacy'],avoid:['.reportphoto','img','p']}
+}).from(copia).outputPdf('blob');
+arquivo=new File([blob],'Nexa-Ficha-Atendimento.pdf',{type:'application/pdf'});
+b.textContent='Compartilhar PDF pelo WhatsApp';
+}catch(e){
+alert('Erro ao gerar PDF: '+e.message);
+b.textContent='Preparar PDF para WhatsApp';
+}finally{
+if(copia)copia.remove();
+b.disabled=false;
+}
+};
+})();
 </script></body></html>
