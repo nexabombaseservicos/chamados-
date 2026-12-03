@@ -353,4 +353,29 @@ item.append(l,sel,b,msg);
 render();
 })();
 </script>
+<script>
+(function(){
+const fases=['Chamado recebido','Técnico a caminho','Em atendimento','Aguardando aprovação do orçamento','Aguardando peças ou materiais','Serviço concluído'];
+const cores=['#64748b','#2563eb','#0891b2','#a16207','#9333ea','#15803d'];
+function fase(d){return d.fase||({'Resolvido':'Serviço concluído','Pendente de orçamento':fases[3],'Pendente de peças':fases[4]}[d.status]||fases[2]);}
+const painel=document.createElement('section');painel.id='painelNexa';painel.className='card noprint';painel.hidden=true;
+painel.innerHTML='<h2>Painel de controle Nexa</h2><p class="muted">Chamados disponíveis na sua conta</p><div id="nexaContadores" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"></div><label>Pesquisar condomínio</label><input id="nexaBusca" type="search"><label>Técnico responsável</label><select id="nexaTecnico"></select><div class="grid"><div><label>De</label><input type="date" id="nexaDe"></div><div><label>Até</label><input type="date" id="nexaAte"></div></div><label>Fase</label><select id="nexaFiltro"></select><button type="button" class="btn secondary" id="nexaLimpar">Limpar filtros</button><button type="button" class="btn secondary" id="nexaRecarregar">Atualizar dados</button><p id="nexaTotal" role="status"></p><div id="nexaResultados"></div>';
+el('formcard').before(painel);
+const abrir=document.createElement('button');abrir.type='button';abrir.className='btn noprint';abrir.textContent='Painel de controle';abrir.hidden=true;el('login').after(abrir);
+abrir.onclick=()=>{painel.hidden=!painel.hidden;if(!painel.hidden){desenhar();painel.scrollIntoView({behavior:'smooth'});}};
+el('nexaFiltro').add(new Option('Todas as fases',''));fases.forEach(v=>el('nexaFiltro').add(new Option(v,v)));
+function normal(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+function desenhar(){
+abrir.hidden=!user;if(!user){painel.hidden=true;el('nexaResultados').replaceChildren();el('nexaContadores').replaceChildren();return;}
+const t=el('nexaTecnico'),prev=t.value;t.replaceChildren(new Option('Todos os técnicos',''));[...new Set(chamados.map(d=>d.tecnico).filter(Boolean))].sort().forEach(v=>t.add(new Option(v,v)));t.value=Array.from(t.options).some(o=>o.value===prev)?prev:'';
+const base=chamados.filter(d=>normal(d.cliente).includes(normal(el('nexaBusca').value))&&(!t.value||d.tecnico===t.value)&&(!el('nexaDe').value||d.data>=el('nexaDe').value)&&(!el('nexaAte').value||d.data<=el('nexaAte').value));
+const cards=el('nexaContadores');cards.replaceChildren();fases.forEach((v,i)=>{const b=document.createElement('button');b.type='button';b.style.cssText='background:white;border:2px solid '+cores[i]+';border-radius:10px;padding:12px;text-align:left;color:'+cores[i]+';font:inherit;cursor:pointer';const n=document.createElement('strong');n.style.cssText='display:block;font-size:26px';n.textContent=base.filter(d=>fase(d)===v).length;b.append(n,document.createTextNode(v));b.onclick=()=>{el('nexaFiltro').value=v;desenhar();};cards.append(b);});
+const filtrados=base.filter(d=>!el('nexaFiltro').value||fase(d)===el('nexaFiltro').value);el('nexaTotal').textContent=filtrados.length+' chamado(s) encontrado(s)';const lista=el('nexaResultados');lista.replaceChildren();filtrados.forEach(d=>{const item=document.createElement('div');item.className='entry';const nome=document.createElement('b');nome.textContent=d.cliente||'Cliente não informado';const info=document.createElement('p');info.textContent=[d.data,d.tecnico,fase(d)].filter(Boolean).join(' · ');const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent='Ver / imprimir ficha';b.onclick=()=>relatorio(d.id);item.append(nome,info,b);lista.append(item);});
+}
+['nexaBusca','nexaTecnico','nexaDe','nexaAte','nexaFiltro'].forEach(id=>el(id).addEventListener('input',desenhar));
+el('nexaLimpar').onclick=()=>{['nexaBusca','nexaTecnico','nexaDe','nexaAte','nexaFiltro'].forEach(id=>el(id).value='');desenhar();};
+el('nexaRecarregar').onclick=async()=>{if(user)await load();};
+const anterior=render;render=function(){anterior();desenhar();};desenhar();
+})();
+</script>
 </body></html>
