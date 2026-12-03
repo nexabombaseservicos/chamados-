@@ -394,4 +394,32 @@ abertos.forEach(({d,n})=>{const item=document.createElement('div');item.style.cs
 const anterior=render;render=function(){anterior();alertas();};alertas();
 })();
 </script>
+<script>
+(function(){
+const admin='850c848a-06d6-4593-8500-11b9e29e4fd8';
+const p=document.createElement('section');p.id='nexaFinanceiro';p.className='card noprint';p.hidden=true;
+p.innerHTML='<h2>Controle financeiro Nexa</h2><p id="finResumo"></p><form id="finForm"><label>Chamado</label><select id="finChamado" required></select><label>Descrição / parcela</label><input id="finDesc" required placeholder="Ex.: Entrada 50%"><label>Valor (R$)</label><input id="finValor" type="number" min="0.01" step="0.01" required><label>Vencimento</label><input id="finVenc" type="date" required><button class="btn">Registrar parcela</button></form><p id="finMsg" role="status"></p><div id="finLista"></div>';
+const b=document.createElement('button');b.type='button';b.className='btn noprint';b.textContent='Controle financeiro';b.hidden=true;el('login').after(b,p);
+const autorizado=()=>user?.id===admin;
+const moeda=n=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const hoje=()=>{const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');};
+let seq=0;
+async function carregar(){
+const v=++seq;if(!autorizado())return;
+const {data,error}=await db.from('nexa_financeiro').select('*').order('vencimento');
+if(v!==seq||!autorizado())return;
+if(error){el('finMsg').textContent=error.message;return;}
+el('finMsg').textContent='';
+const rows=data||[],sum=a=>a.reduce((n,x)=>n+Number(x.valor),0);
+const pend=rows.filter(x=>!x.recebido_em);
+el('finResumo').textContent='Recebido: '+moeda(sum(rows.filter(x=>x.recebido_em)))+' | A receber: '+moeda(sum(pend))+' | Vencido: '+moeda(sum(pend.filter(x=>x.vencimento<hoje())));
+const lista=el('finLista');lista.replaceChildren();
+rows.forEach(x=>{const item=document.createElement('div');item.className='entry';const t=document.createElement('b');t.textContent=(chamados.find(d=>String(d.id)===x.chamado_id)?.cliente||'Chamado '+x.chamado_id)+' — '+x.descricao;const info=document.createElement('p');info.textContent=moeda(x.valor)+' · Vencimento '+x.vencimento+' · '+(x.recebido_em?'Recebido em '+x.recebido_em:x.vencimento<hoje()?'Vencido':'Pendente');item.append(t,info);if(!x.recebido_em){const btn=document.createElement('button');btn.type='button';btn.className='btn secondary';btn.textContent='Registrar recebimento';btn.onclick=async()=>{if(!autorizado()||!confirm('Confirmar recebimento de '+moeda(x.valor)+' hoje?'))return;btn.disabled=true;const {error}=await db.from('nexa_financeiro').update({recebido_em:hoje()}).eq('id',x.id).is('recebido_em',null).select('id').single();if(error){el('finMsg').textContent=error.message;btn.disabled=false;}else await carregar();};item.append(btn);}lista.append(item);});
+}
+function acesso(){b.hidden=!autorizado();if(!autorizado()){++seq;p.hidden=true;el('finLista').replaceChildren();el('finResumo').textContent='';el('finForm').reset();el('finChamado').replaceChildren();return;}const sel=el('finChamado'),prev=sel.value;sel.replaceChildren(new Option('Selecione o chamado',''));chamados.forEach(d=>sel.add(new Option((d.cliente||'Cliente')+' — '+(d.data||''),String(d.id))));sel.value=prev;if(!p.hidden)carregar();}
+b.onclick=()=>{if(!autorizado())return;p.hidden=!p.hidden;if(!p.hidden){carregar();p.scrollIntoView({behavior:'smooth'});}};
+el('finForm').onsubmit=async e=>{e.preventDefault();if(!autorizado())return;const btn=e.target.querySelector('button');btn.disabled=true;try{const {error}=await db.from('nexa_financeiro').insert({chamado_id:el('finChamado').value,descricao:el('finDesc').value,valor:Number(el('finValor').value),vencimento:el('finVenc').value});if(error)throw error;e.target.reset();await carregar();}catch(e){el('finMsg').textContent=e.message;}finally{btn.disabled=false;}};
+const anterior=render;render=function(){anterior();acesso();};acesso();
+})();
+</script>
 </body></html>
