@@ -322,7 +322,7 @@ function seletor(valor){const sel=document.createElement('select');fases.forEach
 function fase(d){return d.fase||({'Resolvido':'Serviço concluído','Pendente de orçamento':'Aguardando aprovação do orçamento','Pendente de peças':'Aguardando peças ou materiais'}[d.status]||'Em atendimento');}
 const label=document.createElement('label');label.textContent='Fase do atendimento';
 const campo=seletor('Em atendimento');campo.name='fase';campo.setAttribute('aria-label','Fase do atendimento');
-const status=f.elements.status;status.before(label,campo);
+const status=f.elements.status;f.prepend(label,campo);campo.style.marginBottom='16px';label.style.color='#092c55';
 const original=render;
 render=function(){
 original();
