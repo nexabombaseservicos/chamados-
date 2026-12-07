@@ -422,4 +422,35 @@ el('finForm').onsubmit=async e=>{e.preventDefault();if(!autorizado())return;cons
 const anterior=render;render=function(){anterior();acesso();};acesso();
 })();
 </script>
+<script>
+(function(){
+const p=document.createElement('section');p.className='card noprint';p.hidden=true;
+p.innerHTML='<h2>Central de atendimento — fila de espera</h2><label>Cliente / condomínio</label><input id="filaCliente"><label>Endereço</label><input id="filaEndereco"><label>Solicitante</label><input id="filaSolicitante"><label>Problema relatado</label><textarea id="filaProblema"></textarea><button class="btn" id="filaNovo">Registrar novo chamado</button><p id="filaMsg" role="status"></p><div id="filaLista"></div>';
+el('formcard').before(p);
+const fase=f.elements.fase,status=f.elements.status;
+for(const v of ['Fila de espera','Aguardando concessionária']){fase.add(new Option(v,v));status.add(new Option(v,v));}
+const filtro=el('nexaFiltro');if(filtro)for(const v of ['Fila de espera','Aguardando concessionária'])filtro.add(new Option(v,v));
+let busy=false;
+el('filaNovo').onclick=async()=>{
+if(!user||busy)return;
+const cliente=el('filaCliente').value.trim(),relatado=el('filaProblema').value.trim();
+if(!cliente||!relatado){el('filaMsg').textContent='Informe cliente e problema.';return;}
+busy=true;el('filaNovo').disabled=true;
+try{
+const n=new Date(),data=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
+const d={cliente,relatado,endereco:el('filaEndereco').value,solicitante:el('filaSolicitante').value,data,abertura:n.toTimeString().slice(0,5),aberto_em:n.toISOString(),salvo:n.toISOString(),fase:'Fila de espera',status:'Fila de espera',chegada:'',saida:'',fotos:[],assinatura:null};
+const {error}=await db.from('chamados').insert({usuario_id:user.id,dados:d});if(error)throw error;
+for(const id of ['filaCliente','filaEndereco','filaSolicitante','filaProblema'])el(id).value='';
+el('filaMsg').textContent='Chamado registrado online.';await load();
+}catch(e){el('filaMsg').textContent=e.message;}finally{busy=false;el('filaNovo').disabled=false;}
+};
+function desenharFila(){
+p.hidden=!user;const lista=el('filaLista');lista.replaceChildren();if(!user)return;
+const rows=chamados.filter(d=>['Fila de espera','Aguardando concessionária','Em atendimento'].includes(d.fase)).sort((a,b)=>String(a.aberto_em||a.salvo||'').localeCompare(String(b.aberto_em||b.salvo||'')));
+const h=document.createElement('h2');h.textContent='Chamados ativos ('+rows.length+')';lista.append(h);
+for(const d of rows){const item=document.createElement('div');item.className='entry';const t=document.createElement('b');t.textContent=d.cliente;const info=document.createElement('p');info.textContent=[d.fase,d.data,d.abertura?'Abertura: '+d.abertura:'',d.chegada?'Chegada: '+d.chegada:''].filter(Boolean).join(' · ');const b=document.createElement('button');b.className='btn secondary';b.textContent='Ver ficha';b.onclick=()=>relatorio(d.id);item.append(t,info,b);lista.append(item);}
+}
+const old=render;render=function(){old();desenharFila();};desenharFila();
+})();
+</script>
 </body></html>
