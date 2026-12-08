@@ -422,4 +422,15 @@ el('finForm').onsubmit=async e=>{e.preventDefault();if(!autorizado())return;cons
 const anterior=render;render=function(){anterior();acesso();};acesso();
 })();
 </script>
+
+<script>
+(function(){
+const panel=document.createElement('section');panel.className='card noprint';panel.hidden=true;
+panel.innerHTML='<h2>Fila de espera Nexa</h2><form id="filaNova"><label>Cliente / condomínio</label><input name="cliente" required><label>Solicitante</label><input name="solicitante"><label>Endereço</label><input name="endereco"><label>Problema relatado</label><textarea name="relatado" required></textarea><label>Prioridade</label><select name="prioridade"><option>Normal</option><option>Alta</option><option>Emergência</option><option>Programada</option></select><button class="btn">Registrar novo chamado online</button></form><p id="filaMsg" role="status"></p><div id="filaLista"></div>';
+el('formcard').before(panel);
+const nf=el('filaNova'),msg=el('filaMsg');
+nf.onsubmit=async e=>{e.preventDefault();if(!user)return;const b=nf.querySelector('button');b.disabled=true;try{const now=new Date();const d={...Object.fromEntries(new FormData(nf)),fase:'Chamado recebido',status:'Aguardando atendimento',recebido_em:now.toISOString(),salvo:now.toISOString(),data:now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0'),fotos:[],assinatura:null};const {data,error}=await db.from('chamados').insert({usuario_id:user.id,dados:d}).select('id').single();if(error||!data)throw error||new Error('Registro não confirmado');nf.reset();msg.textContent='Chamado registrado. Protocolo: '+data.id;await load();}catch(e){msg.textContent='Erro: '+e.message;}finally{b.disabled=false;}};
+const old=render;render=function(){old();panel.hidden=!user;const list=el('filaLista');list.replaceChildren();const rank={'Emergência':0,'Alta':1,'Normal':2,'Programada':3};const pending=chamados.filter(d=>['Chamado recebido','Técnico a caminho'].includes(d.fase)).sort((a,b)=>(rank[a.prioridade]??2)-(rank[b.prioridade]??2)||String(a.recebido_em||a.salvo||'').localeCompare(String(b.recebido_em||b.salvo||'')));for(const d of pending){const item=document.createElement('div');item.className='entry';item.textContent=(d.prioridade||'Normal')+' · '+(d.cliente||'Cliente')+' · '+d.fase+' · '+(d.recebido_em?new Date(d.recebido_em).toLocaleString('pt-BR'):'Horário não informado');list.append(item);}if(!pending.length)list.textContent='Nenhum chamado na fila.';};render();
+})();
+</script>
 </body></html>
