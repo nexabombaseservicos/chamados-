@@ -530,4 +530,24 @@ for(const compartilhar of [false,true]){const b=document.createElement('button')
 });};render();
 })();
 </script>
+
+<script>
+(function(){
+const priority=d=>['Alta','Emergência','Urgente'].includes(d.prioridade)?'Emergência':d.prioridade==='Programada'?'Programada':'Normal';
+const labels={'Emergência':'Urgente','Normal':'Comum','Programada':'Sem urgência'};
+const colors={'Emergência':'#b91c1c','Normal':'#15803d','Programada':'#a16207'};
+const closed=d=>d.fase==='Serviço concluído'||(!d.fase&&d.status==='Resolvido');
+const rank=d=>closed(d)?3:({'Emergência':0,'Normal':1,'Programada':2}[priority(d)]);
+function selector(){const s=document.createElement('select');s.name='prioridade';for(const k of ['Normal','Emergência','Programada','Alta'])s.add(new Option(k==='Alta'?'Urgente (classificação anterior)':labels[k],k));return s;}
+const l=document.createElement('label');l.textContent='Prioridade do chamado';const s=selector();f.prepend(l,s);
+const q=el('filaNova').elements.prioridade;for(const o of q.options)o.textContent=o.value==='Alta'?'Urgente (alta)':labels[o.value]||o.value;
+function tint(s){s.style.border='2px solid '+colors[priority({prioridade:s.value})];}
+for(const x of [s,q]){x.addEventListener('change',()=>tint(x));tint(x);}
+const box=document.createElement('section');box.className='card noprint';box.hidden=true;el('filaNova').closest('section').before(box);
+function alertLink(d){const a=document.createElement('a');a.className='btn';a.style.background='#b91c1c';a.textContent='Enviar alerta de urgência pelo WhatsApp';a.target='_blank';a.rel='noopener noreferrer';a.href='https://wa.me/5511985649777?text='+encodeURIComponent(['NEXA — ALERTA DE URGÊNCIA','Condomínio: '+(d.cliente||'Não informado'),'Problema: '+(d.relatado||'Não informado'),'Protocolo: '+d.id,'Fase: '+(d.fase||d.status||'Pendente')].join('\n'));return a;}
+function draw(){box.hidden=!user;box.replaceChildren();if(!user)return;tint(s);tint(q);const h=document.createElement('h2');h.textContent='Prioridades dos chamados';box.append(h);const active=chamados.filter(d=>!closed(d));const summary=document.createElement('p');summary.textContent=['Emergência','Normal','Programada'].map(k=>labels[k]+': '+active.filter(d=>priority(d)===k).length).join(' | ');box.append(summary);for(const d of [...active].sort((a,b)=>rank(a)-rank(b)||String(a.recebido_em||a.salvo||'').localeCompare(String(b.recebido_em||b.salvo||'')))){const item=document.createElement('div');item.className='entry';item.style.cssText='border-left:6px solid '+colors[priority(d)]+';padding:12px;margin:8px 0;background:#f8fafc;border-radius:8px';const title=document.createElement('strong');title.textContent=labels[priority(d)]+' — '+(d.cliente||'Cliente');const info=document.createElement('p');const t=Date.parse(d.recebido_em||d.salvo||'');info.textContent=(d.fase||d.status||'Pendente')+(Number.isFinite(t)?' · '+Math.max(0,Math.floor((Date.now()-t)/60000))+' min desde o registro':'');item.append(title,info);if(priority(d)==='Emergência')item.append(alertLink(d));box.append(item);}
+Array.from(el('historico').querySelectorAll('.entry')).forEach((item,i)=>{const d=chamados[i];if(!d)return;item.style.borderLeft='6px solid '+(closed(d)?'#64748b':colors[priority(d)]);item.style.paddingLeft='12px';const tag=document.createElement('strong');tag.style.color=colors[priority(d)];tag.textContent=labels[priority(d)]+(closed(d)?' · Concluído':'');item.prepend(tag,document.createElement('br'));const sel=selector();sel.value=d.prioridade||'Normal';const btn=document.createElement('button');btn.type='button';btn.className='btn secondary';btn.textContent='Atualizar prioridade';btn.onclick=async()=>{btn.disabled=true;try{const {data,error}=await db.from('chamados').select('dados').eq('id',d.id).single();if(error)throw error;const result=await db.from('chamados').update({dados:{...data.dados,prioridade:sel.value}}).eq('id',d.id).eq('dados',JSON.stringify(data.dados)).select('id').single();if(result.error)throw result.error;await load();}catch(e){alert(e.message);}finally{btn.disabled=false;}};item.append(sel,btn);});}
+const old=render;render=function(){old();draw();};draw();
+})();
+</script>
 </body></html>
