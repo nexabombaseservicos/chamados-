@@ -550,4 +550,31 @@ Array.from(el('historico').querySelectorAll('.entry')).forEach((item,i)=>{const 
 const old=render;render=function(){old();draw();};draw();
 })();
 </script>
+<script>
+(function(){
+const hist=el('historico'), header=el('historycard');
+const bar=document.createElement('div');bar.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:12px 0';
+const modes=[['abertos','Chamados em aberto'],['atendimento','Chamados em atendimento'],['baixados','Chamados baixados']];
+let mode='abertos';
+const closed=d=>d.fase==='Serviço concluído'||(!d.fase&&d.status==='Resolvido');
+const working=d=>!closed(d)&&(d.fase==='Em atendimento'||d.fase==='Técnico a caminho');
+const matches=(d,m)=>m==='baixados'?closed(d):m==='atendimento'?working(d):!closed(d)&&!working(d);
+const search=document.createElement('input');search.type='search';search.placeholder='Pesquisar condomínio ou técnico';
+const dates=document.createElement('div');dates.className='grid';
+const from=document.createElement('input'),to=document.createElement('input');from.type=to.type='date';from.setAttribute('aria-label','Data inicial');to.setAttribute('aria-label','Data final');
+for(const [label,input] of [['De',from],['Até',to]]){const wrap=document.createElement('div'),l=document.createElement('label');l.textContent=label;wrap.append(l,input);dates.append(wrap);}
+const info=document.createElement('p');info.setAttribute('role','status');
+const buttons=modes.map(([m,label])=>{const b=document.createElement('button');b.type='button';b.className='btn secondary';b.onclick=()=>{mode=m;filter();};bar.append(b);return {m,label,b};});
+header.insertBefore(bar,hist);header.insertBefore(search,hist);header.insertBefore(dates,hist);header.insertBefore(info,hist);
+function filter(){
+const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const q=norm(search.value);let count=0;
+for(const {m,label,b} of buttons){b.textContent=label+' ('+chamados.filter(d=>matches(d,m)).length+')';b.style.background=m===mode?(m==='baixados'?'#15803d':'#0c497f'):'';b.style.color=m===mode?'white':'';b.setAttribute('aria-pressed',String(m===mode));}
+Array.from(hist.querySelectorAll('.entry')).forEach((item,i)=>{const d=chamados[i];const date=String(mode==='baixados'?(d?.concluido_em||d?.data||''):(d?.data||'')).slice(0,10);const show=!!d&&matches(d,mode)&&norm([d.cliente,d.tecnico].join(' ')).includes(q)&&(!from.value||date>=from.value)&&(!to.value||date<=to.value);item.hidden=!show;if(show)count++;});
+info.textContent=count?count+' chamado(s) nesta lista.':'Nenhum chamado nesta lista.';
+}
+for(const x of [search,from,to])x.addEventListener('input',filter);
+const old=render;render=function(){old();filter();};filter();
+})();
+</script>
 </body></html>
