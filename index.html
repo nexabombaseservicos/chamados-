@@ -371,7 +371,7 @@ function normal(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f
 function desenhar(){
 abrir.hidden=!user;if(!user){painel.hidden=true;el('nexaResultados').replaceChildren();el('nexaContadores').replaceChildren();return;}
 const t=el('nexaTecnico'),prev=t.value;t.replaceChildren(new Option('Todos os técnicos',''));[...new Set(chamados.map(d=>d.tecnico).filter(Boolean))].sort().forEach(v=>t.add(new Option(v,v)));t.value=Array.from(t.options).some(o=>o.value===prev)?prev:'';
-const base=chamados.filter(d=>normal(d.cliente).includes(normal(el('nexaBusca').value))&&(!t.value||d.tecnico===t.value)&&(!el('nexaDe').value||d.data>=el('nexaDe').value)&&(!el('nexaAte').value||d.data<=el('nexaAte').value));
+const base=chamados.filter(d=>!d.arquivado_em&&normal(d.cliente).includes(normal(el('nexaBusca').value))&&(!t.value||d.tecnico===t.value)&&(!el('nexaDe').value||d.data>=el('nexaDe').value)&&(!el('nexaAte').value||d.data<=el('nexaAte').value));
 const cards=el('nexaContadores');cards.replaceChildren();fases.forEach((v,i)=>{const b=document.createElement('button');b.type='button';b.style.cssText='background:white;border:2px solid '+cores[i]+';border-radius:10px;padding:12px;text-align:left;color:'+cores[i]+';font:inherit;cursor:pointer';const n=document.createElement('strong');n.style.cssText='display:block;font-size:26px';n.textContent=base.filter(d=>fase(d)===v).length;b.append(n,document.createTextNode(v));b.onclick=()=>{el('nexaFiltro').value=v;desenhar();};cards.append(b);});
 const filtrados=base.filter(d=>!el('nexaFiltro').value||fase(d)===el('nexaFiltro').value);el('nexaTotal').textContent=filtrados.length+' chamado(s) encontrado(s)';const lista=el('nexaResultados');lista.replaceChildren();filtrados.forEach(d=>{const item=document.createElement('div');item.className='entry';const nome=document.createElement('b');nome.textContent=d.cliente||'Cliente não informado';const info=document.createElement('p');info.textContent=[d.data,d.tecnico,fase(d)].filter(Boolean).join(' · ');const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent='Ver / imprimir ficha';b.onclick=()=>relatorio(d.id);item.append(nome,info,b);lista.append(item);});
 }
@@ -555,11 +555,11 @@ const old=render;render=function(){old();draw();};draw();
 (function(){
 const hist=el('historico'), header=el('historycard');
 const bar=document.createElement('div');bar.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:12px 0';
-const modes=[['abertos','Chamados em aberto'],['atendimento','Chamados em atendimento'],['baixados','Chamados baixados']];
+const modes=[['abertos','Chamados em aberto'],['atendimento','Chamados em atendimento'],['baixados','Chamados baixados'],['arquivados','Chamados arquivados']];
 let mode='abertos';
 const closed=d=>d.fase==='Serviço concluído'||(!d.fase&&d.status==='Resolvido');
 const working=d=>!closed(d)&&(d.fase==='Em atendimento'||d.fase==='Técnico a caminho');
-const matches=(d,m)=>m==='baixados'?closed(d):m==='atendimento'?working(d):!closed(d)&&!working(d);
+const matches=(d,m)=>m==='arquivados'?!!d.arquivado_em:!d.arquivado_em&&(m==='baixados'?closed(d):m==='atendimento'?working(d):!closed(d)&&!working(d));
 const search=document.createElement('input');search.type='search';search.placeholder='Pesquisar condomínio ou técnico';
 const dates=document.createElement('div');dates.className='grid';
 const from=document.createElement('input'),to=document.createElement('input');from.type=to.type='date';from.setAttribute('aria-label','Data inicial');to.setAttribute('aria-label','Data final');
@@ -575,7 +575,7 @@ Array.from(hist.querySelectorAll('.entry')).forEach((item,i)=>{const d=chamados[
 info.textContent=count?count+' chamado(s) nesta lista.':'Nenhum chamado nesta lista.';
 }
 for(const x of [search,from,to])x.addEventListener('input',filter);
-const old=render;render=function(){old();filter();};filter();
+const old=render;render=function(){old();Array.from(hist.querySelectorAll('.entry')).forEach((item,i)=>{const d=chamados[i];if(!d||!closed(d))return;const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent=d.arquivado_em?'Restaurar para chamados baixados':'Arquivar chamado';b.onclick=async()=>{if(!user||!confirm(d.arquivado_em?'Restaurar chamado?':'Arquivar chamado concluído? O registro continuará salvo.'))return;b.disabled=true;try{const {data,error}=await db.from('chamados').select('dados').eq('id',d.id).single();if(error)throw error;const atual=data.dados;if(!closed(atual))throw new Error('O chamado não está concluído.');const novo={...atual,arquivado_em:atual.arquivado_em?null:new Date().toISOString()};const res=await db.from('chamados').update({dados:novo}).eq('id',d.id).eq('dados',JSON.stringify(atual)).select('id').single();if(res.error||!res.data)throw res.error||new Error('Alteração não confirmada');await load();}catch(e){alert('Não foi possível alterar o arquivo: '+e.message);}finally{b.disabled=false;}};item.append(b);});filter();};render();
 })();
 </script>
 </body></html>
